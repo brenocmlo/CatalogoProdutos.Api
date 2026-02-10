@@ -1,5 +1,6 @@
 using CatalogoProdutos.Api.Data;
 using CatalogoProdutos.Api.Models;
+using CatalogoProdutos.Api.Dtos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,9 +17,33 @@ public class ProdutosController : ControllerBase
         _context = context;
     }
 
-    // 🔹 GET com filtros + paginação + ordenação
+    // 🔹 POST - Criar produto
+    [HttpPost]
+    public async Task<ActionResult<ProdutoReadDto>> CreateProduto(ProdutoCreateDto dto)
+    {
+        var produto = new Produto
+        {
+            Nome = dto.Nome,
+            Descricao = dto.Descricao,
+            Preco = dto.Preco,
+            Estoque = dto.Estoque,
+            Categoria = dto.Categoria,
+            ImagemUrl = dto.ImagemUrl,
+            Ativo = true
+        };
+
+        _context.Produtos.Add(produto);
+        await _context.SaveChangesAsync();
+
+        var readDto = MapToReadDto(produto);
+
+        // retorna 201 corretamente
+        return CreatedAtAction(nameof(GetProdutos), null, readDto);
+    }
+
+    // 🔹 GET - Filtros + Paginação + Ordenação
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Produto>>> GetProdutos(
+    public async Task<ActionResult> GetProdutos(
         [FromQuery] string? nome,
         [FromQuery] string? categoria,
         [FromQuery] decimal? precoMin,
@@ -52,7 +77,7 @@ public class ProdutosController : ControllerBase
         if (ativo.HasValue)
             query = query.Where(p => p.Ativo == ativo);
 
-        // 🔹 Ordenação (segura contra null)
+        // 🔹 Ordenação (null-safe)
         var order = orderBy?.ToLower() ?? "nome";
         var dir = direction?.ToLower() ?? "asc";
 
@@ -76,14 +101,31 @@ public class ProdutosController : ControllerBase
             .Take(pageSize)
             .ToListAsync();
 
-        // 🔹 Retorno com metadados
+        var data = produtos.Select(MapToReadDto);
+
         return Ok(new
         {
             totalItems,
             page,
             pageSize,
             totalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
-            data = produtos
+            data
         });
+    }
+
+    // 🔹 Mapper simples (boa prática)
+    private static ProdutoReadDto MapToReadDto(Produto p)
+    {
+        return new ProdutoReadDto
+        {
+            Id = p.Id,
+            Nome = p.Nome,
+            Descricao = p.Descricao,
+            Preco = p.Preco,
+            Estoque = p.Estoque,
+            Categoria = p.Categoria,
+            Ativo = p.Ativo,
+            DataCadastro = p.DataCadastro
+        };
     }
 }
