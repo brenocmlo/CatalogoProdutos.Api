@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-
 namespace CatalogoProdutos.Api.Models;
+
 
 public class Produto
 {
