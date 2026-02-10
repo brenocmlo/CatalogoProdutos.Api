@@ -1,7 +1,7 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using CatalogoProdutos.Api.Data;
 using CatalogoProdutos.Api.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace CatalogoProdutos.Api.Controllers;
 
@@ -16,45 +16,33 @@ public class ProdutosController : ControllerBase
         _context = context;
     }
 
+    // 🔹 GET com filtros
     [HttpGet]
-    public async Task<IActionResult> Get()
+    public async Task<ActionResult<IEnumerable<Produto>>> GetProdutos(
+        [FromQuery] string? nome,
+        [FromQuery] string? categoria,
+        [FromQuery] decimal? precoMin,
+        [FromQuery] decimal? precoMax,
+        [FromQuery] bool? ativo
+    )
     {
-        return Ok(await _context.Produtos.ToListAsync());
-    }
+        IQueryable<Produto> query = _context.Produtos;
 
-    [HttpPost]
-    public async Task<IActionResult> Create(Produto produto)
-    {
-        if (produto.Preco <= 0)
-            return BadRequest("Preço inválido");
+        if (!string.IsNullOrEmpty(nome))
+            query = query.Where(p => p.Nome.Contains(nome));
 
-        if (produto.Estoque < 0)
-            return BadRequest("Estoque inválido");
+        if (!string.IsNullOrEmpty(categoria))
+            query = query.Where(p => p.Categoria == categoria);
 
-        _context.Produtos.Add(produto);
-        await _context.SaveChangesAsync();
-        return Ok(produto);
-    }
+        if (precoMin.HasValue)
+            query = query.Where(p => p.Preco >= precoMin);
 
-    [HttpPut("{id}")]
-    public async Task<IActionResult> Update(int id, Produto produto)
-    {
-        if (id != produto.Id) return BadRequest();
+        if (precoMax.HasValue)
+            query = query.Where(p => p.Preco <= precoMax);
 
-        _context.Entry(produto).State = EntityState.Modified;
-        await _context.SaveChangesAsync();
-        return NoContent();
-    }
+        if (ativo.HasValue)
+            query = query.Where(p => p.Ativo == ativo);
 
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var produto = await _context.Produtos.FindAsync(id);
-        if (produto == null) return NotFound();
-
-        _context.Produtos.Remove(produto);
-        await _context.SaveChangesAsync();
-        return NoContent();
+        return Ok(await query.ToListAsync());
     }
 }
-
